@@ -1,0 +1,16 @@
+# Secrets: API keys live in these files, never commit them
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+
+# Local tool state
+.vercel/
+supabase/.temp/
+.DS_Store

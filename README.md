@@ -26,7 +26,7 @@ Each row is converted into a text document (column name + value pairs), vectoris
 You can change which columns feed into the vectorisation, adjust the number of clusters (2–10), and rebuild.
 
 ### 4. AI chatbot
-A chat panel lets you query the graph in natural language. It is powered by Groq (Llama 3.3 70B). The backend passes the graph structure as context — node properties, edge labels, hub nodes, connected components — so the model can answer questions like:
+A chat panel lets you query the graph in natural language. It is powered by [OpenRouter](https://openrouter.ai) (Llama 3.3 70B by default; any OpenRouter model can be chosen with `OPENROUTER_MODEL`). The backend passes the graph structure as context — node properties, edge labels, hub nodes, connected components — so the model can answer questions like:
 
 - "Which nodes are most connected?"
 - "Who is connected to Alice?"
@@ -49,7 +49,7 @@ Uploaded datasets are stored in Supabase. Subsequent graph and semantic builds f
 | Backend | Python 3.12 + FastAPI + Mangum |
 | Graph engine | NetworkX |
 | Semantic index | scikit-learn (TF-IDF, PCA, K-means) |
-| AI / LLM | Groq API — Llama 3.3 70B |
+| AI / LLM | OpenRouter API — Llama 3.3 70B by default |
 | Storage | Supabase (PostgreSQL) |
 | Deployment | Vercel (frontend + Python serverless) |
 
@@ -60,17 +60,19 @@ Uploaded datasets are stored in Supabase. Subsequent graph and semantic builds f
 ### Prerequisites
 - Python 3.12+
 - Node.js 18+
-- A Groq API key (free at [console.groq.com](https://console.groq.com))
+- An OpenRouter API key (from [openrouter.ai/keys](https://openrouter.ai/keys))
 - Optional: Supabase project for persistent storage
 
 ### 1. Backend
 
 ```bash
 cd api
-pip install -r requirements.txt
+pip install -r requirements.txt python-dotenv
 
 # Create .env
-echo "GROQ_API_KEY=gsk_..." > .env
+echo "OPENROUTER_API_KEY=sk-or-..." > .env
+# Optional: pick a different model (see https://openrouter.ai/models)
+echo "OPENROUTER_MODEL=meta-llama/llama-3.3-70b-instruct" >> .env
 # Optional:
 echo "SUPABASE_URL=https://xxxx.supabase.co" >> .env
 echo "SUPABASE_ANON_KEY=sb_publishable_..." >> .env
@@ -128,7 +130,7 @@ index_lens/
 | `POST` | `/api/upload` | Parse CSV/JSON, store in Supabase, return schema + preview |
 | `POST` | `/api/graph/build` | Build NetworkX graph from dataset, return nodes + edges |
 | `POST` | `/api/semantic/build` | TF-IDF + PCA + K-means, return 2D points + cluster labels |
-| `POST` | `/api/chat` | Send graph context to Groq LLM, return answer |
+| `POST` | `/api/chat` | Send graph context to the LLM via OpenRouter, return answer |
 
 ---
 
@@ -140,6 +142,7 @@ index_lens/
 | `groq-chat` | Switches the LLM provider from Anthropic to Groq |
 | `semantic-indexing` | Adds the Semantic Index tab alongside the Graph Index |
 | `supabase-backend` | Adds Supabase persistent storage for uploaded datasets |
+| `openrouter-chat` | Switches the LLM provider from Groq to OpenRouter |
 
 ---
 

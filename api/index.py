@@ -8,12 +8,24 @@ import json
 import io
 import os
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-if GROQ_API_KEY:
-    from groq import Groq
-    groq_client = Groq()
+try:  # local development: load api/.env if python-dotenv is installed; on Vercel, env vars are set in the dashboard
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
+# Any model id from https://openrouter.ai/models works; the default is the model previously used on Groq.
+OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct")
+if OPENROUTER_API_KEY:
+    from openai import OpenAI  # OpenRouter is compatible with the OpenAI chat-completions API
+    llm_client = OpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=OPENROUTER_API_KEY,
+        default_headers={"X-Title": "IndexLens"},  # app name shown in OpenRouter's usage dashboard
+    )
 else:
-    groq_client = None
+    llm_client = None
 
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_ANON_KEY")
@@ -326,7 +338,7 @@ async def chat(body: ChatRequest):
     if not body.nodes:
         raise HTTPException(400, "Please build the graph first.")
 
-    if groq_client is None:
+    if llm_client is None:
         return {"response": graph_query_fallback(body.message, body.nodes, body.edges, body.columns), "mode": "demo"}
 
     top_hubs = sorted(
@@ -354,11 +366,14 @@ async def chat(body: ChatRequest):
     messages = [{"role": h["role"], "content": h["content"]} for h in body.history]
     messages.append({"role": "user", "content": body.message})
 
-    response = groq_client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        max_tokens=1024,
-        messages=[{"role": "system", "content": system_prompt}] + messages,
-    )
+    try:
+        response = llm_client.chat.completions.create(
+            model=OPENROUTER_MODEL,
+            max_tokens=1024,
+            messages=[{"role": "system", "content": system_prompt}] + messages,
+        )
+    except Exception as e:  # bad key, no credits, unknown model, network error...
+        raise HTTPException(502, f"OpenRouter request failed: {e}")
     return {"response": response.choices[0].message.content}
 
 
