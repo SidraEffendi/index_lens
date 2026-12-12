@@ -10,10 +10,16 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-if GROQ_API_KEY:
-    from groq import Groq
-    client = Groq()
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
+# Any model id from https://openrouter.ai/models works; the default is the model previously used on Groq.
+OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct")
+if OPENROUTER_API_KEY:
+    from openai import OpenAI  # OpenRouter is compatible with the OpenAI chat-completions API
+    client = OpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=OPENROUTER_API_KEY,
+        default_headers={"X-Title": "IndexLens"},  # app name shown in OpenRouter's usage dashboard
+    )
 else:
     client = None
 
@@ -278,10 +284,13 @@ Sample nodes: {json.dumps(sample_nodes, indent=2)}"""
         "Answer questions concisely. Reference specific node IDs and their properties when helpful."
     )
 
-    response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        max_tokens=1024,
-        messages=[{"role": "system", "content": system_prompt}] + messages,
-    )
+    try:
+        response = client.chat.completions.create(
+            model=OPENROUTER_MODEL,
+            max_tokens=1024,
+            messages=[{"role": "system", "content": system_prompt}] + messages,
+        )
+    except Exception as e:  # bad key, no credits, unknown model, network error...
+        raise HTTPException(502, f"OpenRouter request failed: {e}")
 
     return {"response": response.choices[0].message.content}

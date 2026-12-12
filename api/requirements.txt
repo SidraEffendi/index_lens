@@ -1,6 +1,6 @@
 fastapi
 mangum
-groq
+openai
 pandas
 networkx
 scikit-learn
